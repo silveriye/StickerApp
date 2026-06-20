@@ -1,0 +1,40 @@
+workflows:
+  ios-build:
+    name: StickerApp iOS Build
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build archive
+        script: |
+          xcodebuild \
+            -project StickerApp.xcodeproj \
+            -scheme StickerApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$CM_BUILD_DIR/StickerApp.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Ad-hoc sign and export IPA
+        script: |
+          APP_PATH="$CM_BUILD_DIR/StickerApp.xcarchive/Products/Applications/StickerApp.app"
+
+          # Ad-hoc sign so SideStore consegue re-assinar
+          codesign --force --deep --sign - "$APP_PATH"
+
+          # Empacotar como IPA
+          mkdir -p "$CM_BUILD_DIR/Payload"
+          cp -r "$APP_PATH" "$CM_BUILD_DIR/Payload/StickerApp.app"
+          cd "$CM_BUILD_DIR"
+          zip -r StickerApp.ipa Payload/
+
+          echo "=== Conteudo do IPA ==="
+          unzip -l StickerApp.ipa | head -20
+          echo "IPA size: $(du -sh StickerApp.ipa)"
+
+    artifacts:
+      - "$CM_BUILD_DIR/StickerApp.ipa"
